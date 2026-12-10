@@ -1,6 +1,3 @@
-import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
-import { Cfw5001Store } from "./backends/cfw5001.js";
 import { MarkdownStore } from "./backends/markdown.js";
 import {
   type ConfigOverrides,
@@ -27,7 +24,7 @@ export function resolveTasksContext(
   suggestionGlobals?: SuggestionGlobals,
 ): TasksContext {
   const config = resolveConfig(overrides);
-  const store = createStore(config, overrides);
+  const store = createStore(config);
   return {
     store,
     config,
@@ -35,60 +32,15 @@ export function resolveTasksContext(
   };
 }
 
-/** Build the Store the config selects: markdown, or cfw5001 (Dev 5001 rows). */
-export function createStore(
-  config: ResolvedConfig,
-  overrides: ConfigOverrides = {},
-): Store {
+/** Build the Store the config selects. */
+export function createStore(config: ResolvedConfig): Store {
   const base = {
     path: config.path,
     ...(config.archivePath ? { archivePath: config.archivePath } : {}),
   };
   if (config.backend === "markdown") return new MarkdownStore(base);
-  if (config.backend === "cfw5001") {
-    const env = overrides.env ?? process.env;
-    const home = overrides.home ?? homedir();
-    const cwd = overrides.cwd ?? process.cwd();
-    const toml = config.cfw5001 ?? {};
-    if (!toml.home) {
-      throw new AxiError(
-        "backend cfw5001 needs `[cfw5001] home` in .tasks.toml",
-        "VALIDATION_ERROR",
-        ['Set `[cfw5001] home = "main"` (the backlog_home this checkout owns)'],
-      );
-    }
-    const auth = toml.auth ?? env.FM_TASK_AUTH ?? "bearer";
-    if (auth !== "bearer" && auth !== "cookie") {
-      throw new AxiError(
-        "cfw5001.auth must be bearer or cookie",
-        "VALIDATION_ERROR",
-      );
-    }
-    const abs = (p: string) => (isAbsolute(p) ? p : resolve(cwd, p));
-    // The DB is read only when the owner names it for a run; no default path.
-    const db = toml.db ?? env.TASKS_AXI_CFW5001_DB;
-    return new Cfw5001Store({
-      ...base,
-      env,
-      cfw: {
-        home: toml.home,
-        baseUrl:
-          toml.base_url ?? env.FM_TASK_BASE_URL ?? "http://127.0.0.1:5001",
-        tokenFile: abs(
-          toml.token_file ??
-            env.FM_TASK_TOKEN_FILE ??
-            join(
-              home,
-              ".local/share/cfw-scripts-private/notify-firstmate.token",
-            ),
-        ),
-        auth,
-        ...(db ? { db: abs(db) } : {}),
-      },
-    });
-  }
   throw new AxiError(`Unsupported backend "${config.backend}"`, "UNSUPPORTED", [
-    'Set `backend = "markdown"` or `backend = "cfw5001"` in .tasks.toml',
+    'Set `backend = "markdown"` in .tasks.toml',
   ]);
 }
 

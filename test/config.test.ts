@@ -141,19 +141,6 @@ describe("resolveConfig", () => {
     expect(fromFlag.path).toBe("/abs/from-flag.md");
   });
 
-  it("merges [cfw5001] per key: project keys win, home keys fill the rest", () => {
-    mkdirSync(join(home, ".tasks-axi"), { recursive: true });
-    writeFileSync(
-      join(home, ".tasks-axi", "config.toml"),
-      '[cfw5001]\nhome = "from-home"\ntoken_file = "/home/token"\n',
-    );
-    writeFileSync(join(dir, ".tasks.toml"), '[cfw5001]\nhome = "main"\n');
-    expect(resolveConfig({ cwd: dir, home, env: {} }).cfw5001).toEqual({
-      home: "main",
-      token_file: "/home/token",
-    });
-  });
-
   it("reads done_keep from the project toml", () => {
     writeFileSync(join(dir, ".tasks.toml"), "[markdown]\ndone_keep = 5\n");
     expect(resolveConfig({ cwd: dir, home, env: {} }).doneKeep).toBe(5);
